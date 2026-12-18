@@ -1,0 +1,19 @@
+{
+  "name": "CURSED MAZE",
+  "short_name": "Cursed Maze",
+  "description": "A retro supernatural maze-chase arcade game. Collect cursed fragments and exorcise curses with RED, BLUE and PURPLE.",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "portrait",
+  "background_color": "#05040c",
+  "theme_color": "#05040c",
+  "categories": ["games", "entertainment"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

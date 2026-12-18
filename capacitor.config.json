@@ -1,0 +1,7 @@
+{
+  "appId": "com.cursedmaze.game",
+  "appName": "Cursed Maze",
+  "webDir": "dist",
+  "backgroundColor": "#05040c",
+  "android": { "backgroundColor": "#05040c", "allowMixedContent": false }
+}

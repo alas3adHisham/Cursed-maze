@@ -1,0 +1,26 @@
+{
+  "name": "cursed-maze",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "CURSED MAZE - retro supernatural maze-chase arcade game",
+  "scripts": {
+    "assets": "node tools/generate-assets.mjs",
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host --port 4173",
+    "test": "node tests/maze.test.mjs",
+    "test:e2e": "node tests/e2e.mjs",
+    "cap:sync": "vite build && npx cap sync android",
+    "android:debug": "npm run cap:sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/core": "^9.2.0",
+    "phaser": "^3.90.0"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "vite": "^8.4.4"
+  }
+}
