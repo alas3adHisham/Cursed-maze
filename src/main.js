@@ -63,6 +63,6 @@ document.addEventListener('pointerdown', () => {
 }, { once: false, passive: true });
 
 // ---- service worker (offline play) -------------------------------------------------
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && window.top === window) {
   window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch((e) => console.warn('SW failed', e)));
 }
