@@ -51,9 +51,9 @@ export class UIScene extends Phaser.Scene {
     ctl.fillStyle(th.neon, 0.25).fillRect(0, L.mazeBottom + 8, W, 1);
     this.joy = new Joystick(this, 62, cy - 66, { x: 0, y: L.mazeBottom - 30, w: W * 0.5, h: L.H - (L.mazeBottom - 30) });
     this.buttons = [
-      new AbilityButton(this, W - 116, cy - 40, 'red', COLORS.red, false, 'J'),
-      new AbilityButton(this, W - 104, cy - 108, 'blue', COLORS.blue, false, 'K'),
-      new AbilityButton(this, W - 46, cy - 70, 'purple', COLORS.purple, true, 'L'),
+      new AbilityButton(this, W - 116, cy - 40, 'red', gs.ch.slots.red.color, false, 'J', gs.ch.slots.red.icon),
+      new AbilityButton(this, W - 104, cy - 108, 'blue', gs.ch.slots.blue.color, false, 'K', gs.ch.slots.blue.icon),
+      new AbilityButton(this, W - 46, cy - 70, 'purple', gs.ch.slots.purple.color, true, 'L', gs.ch.slots.purple.icon),
     ];
 
     // ---- banners ----

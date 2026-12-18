@@ -336,6 +336,34 @@
       "file": "ui/icon_red.png"
     },
     {
+      "key": "icon_cleave",
+      "file": "ui/icon_cleave.png"
+    },
+    {
+      "key": "icon_slice",
+      "file": "ui/icon_slice.png"
+    },
+    {
+      "key": "icon_shrine",
+      "file": "ui/icon_shrine.png"
+    },
+    {
+      "key": "fx_slash_arc",
+      "file": "sprites/fx/slash_arc.png"
+    },
+    {
+      "key": "fx_slice",
+      "file": "sprites/fx/slice.png"
+    },
+    {
+      "key": "fx_cut",
+      "file": "sprites/fx/cut.png"
+    },
+    {
+      "key": "shrine",
+      "file": "sprites/fx/shrine.png"
+    },
+    {
       "key": "icon_blue",
       "file": "ui/icon_blue.png"
     },

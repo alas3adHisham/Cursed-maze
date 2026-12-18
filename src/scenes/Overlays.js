@@ -6,6 +6,7 @@ import { Layout } from '../ui/layout.js';
 import { text, button, toggle, menuNav, coinBadge } from '../ui/widgets.js';
 import { Save } from '../storage/save.js';
 import { Audio } from '../audio/audio.js';
+import { currentCharacter, characterDef } from '../config/characters.js';
 import { LEVEL_COUNT } from '../levels/levels.js';
 
 function dim(scene, alpha = 0.75) {
@@ -59,7 +60,8 @@ export class ResultScene extends Phaser.Scene {
     t.setScale(t.scaleX * 1.6);
     this.tweens.add({ targets: t, scale: title.length > 10 ? 2 : 3, duration: 300, ease: 'Back.easeOut' });
 
-    const hero = this.add.sprite(W / 2, top + 58, 'player').setScale(2 * (this.cache.json.get('playerDef').scale || 1)).play(d.type === 'over' ? 'player_death' : 'player_victory');
+    const ch = currentCharacter();
+    const hero = this.add.sprite(W / 2, top + 58, ch.key).setScale(2 * (characterDef(this, ch).scale || 1)).play(ch.key + (d.type === 'over' ? '_death' : '_victory'));
     if (d.type === 'over') hero.once('animationcomplete', () => hero.setAlpha(0.15));
     const rows = [];
     if (d.type === 'over') {

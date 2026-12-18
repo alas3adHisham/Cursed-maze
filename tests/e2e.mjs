@@ -186,6 +186,69 @@ try {
   await shot('21-endless');
   ok('endless mode runs', (await page.evaluate(() => window.__game.scene.getScene('Game').mode)) === 'endless');
 
+  // ---- second character: the Cursed King ----
+  await start('Character');
+  await sleep(700);
+  await shot('22-character-select');
+  ok('Character screen', (await active()).includes('Character'));
+  // tap the King's card (right-hand card)
+  const kc = await page.evaluate(() => { const c = window.__game.scene.getScene('Character').cards[1]; return { x: c.bg.x, y: c.bg.y }; });
+  const kp = await toPage(kc.x, kc.y);
+  await page.touchscreen.tap(kp.x, kp.y);
+  await sleep(600);
+  await shot('23-king-selected');
+  ok('King selected by touch', (await page.evaluate(() => JSON.parse(localStorage.getItem('cursedmaze.save.v1')).character)) === 'king');
+  await start('Menu');
+  await sleep(900);
+  await shot('24-menu-king');
+  await start('Game', { mode: 'campaign', level: 3 });
+  await page.waitForFunction(() => window.__game.scene.getScene('Game').state === 'play', null, { timeout: 6000 });
+  await sleep(2500);
+  ok('King sprite in game', await page.evaluate(() => window.__game.scene.getScene('Game').player.sprite.texture.key === 'king'));
+  await page.evaluate(() => { const g = window.__game.scene.getScene('Game'); g.player.invuln = 99; });
+  await page.waitForFunction(() => window.__game.scene.getScene('Game').enemies.filter((e) => e.state === 'move').length >= 2, null, { timeout: 10000 });
+  const hp0 = await page.evaluate(() => window.__game.scene.getScene('Game').enemies.reduce((a, e) => a + Math.max(0, e.hp), 0));
+  // pull every curse next to the King so Cleave lands
+  await page.evaluate(() => { const g = window.__game.scene.getScene('Game'); const p = g.player; g.enemies.forEach((e) => { if (e.state === 'move') { e.mover.place(p.tileX, p.tileY); e.px = e.mover.x; e.py = e.mover.y; } }); });
+  await page.keyboard.press('j');
+  await sleep(120);
+  await shot('25-cleave');
+  const cleave = await page.evaluate(() => window.__game.scene.getScene('Game').abilities.cd.red);
+  const k1 = await page.evaluate(() => window.__game.scene.getScene('Game').levelKills);
+  ok('CLEAVE cast and hits', cleave > 0 && k1 > 0, 'cd=' + cleave.toFixed(2) + ' kills=' + k1);
+  await page.keyboard.press('k');
+  await sleep(150);
+  await shot('26-slice');
+  const sl = await page.evaluate(() => window.__game.scene.getScene('Game').abilities.projectiles.filter((p) => p.kind === 'slice').length);
+  const slcd = await page.evaluate(() => window.__game.scene.getScene('Game').abilities.cd.blue);
+  ok('SLICE throws blades', slcd > 0, 'blades in flight=' + sl);
+  await page.keyboard.press('l');
+  await sleep(500);
+  await shot('27-shrine-charge');
+  await sleep(1200);
+  await shot('28-shrine-open');
+  const dom = await page.evaluate(() => !!window.__game.scene.getScene('Game').abilities.domain);
+  ok('DEMON SHRINE domain opens', dom);
+  await sleep(3500);
+  const after = await page.evaluate(() => ({ dom: !!window.__game.scene.getScene('Game').abilities.domain, hp: window.__game.scene.getScene('Game').enemies.reduce((a, e) => a + Math.max(0, e.hp), 0), kills: window.__game.scene.getScene('Game').levelKills }));
+  ok('King skills damage curses', after.kills > 0 || after.hp < hp0, JSON.stringify({ hp0, ...after }));
+  ok('DEMON SHRINE closes', !after.dom);
+  // boss vs shrine
+  await start('Game', { mode: 'campaign', level: 5 });
+  await page.waitForFunction(() => { const g = window.__game.scene.getScene('Game'); return g.state === 'play' && g.enemies.some((e) => e.isBoss && e.state === 'move'); }, null, { timeout: 15000 });
+  const bhp = await page.evaluate(() => { const g = window.__game.scene.getScene('Game'); g.player.invuln = 99; const b = g.enemies.find((e) => e.isBoss); b.mover.place(g.player.tileX, g.player.tileY); b.px = b.mover.x; b.py = b.mover.y; return b.hp; });
+  await page.keyboard.press('l');
+  await sleep(2500);
+  await shot('29-shrine-boss');
+  const bhp2 = await page.evaluate(() => window.__game.scene.getScene('Game').enemies.find((e) => e.isBoss)?.hp ?? 0);
+  ok('DEMON SHRINE damages boss', bhp2 < bhp, `${bhp} -> ${bhp2}`);
+  await start('Shop', { back: 'Menu' });
+  await sleep(600);
+  await shot('30-shop-king');
+  await start('Result', { type: 'clear', mode: 'campaign', level: 3, score: 1234, kills: 5, coinsEarned: 10, clearBonus: 500, noHitBonus: 0, maxCombo: 2, fragments: 80, fragTotal: 80, run: { score: 1234, lives: 2, kills: 5, coins: 3, maxCombo: 2, seed: 1 } });
+  await sleep(800);
+  await shot('31-result-king');
+
   // offline: service worker caches everything
   await start('Menu');
   const swReady = await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return !!r.active; });

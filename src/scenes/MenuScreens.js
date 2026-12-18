@@ -1,7 +1,8 @@
 // Secondary menus: level select, how to play, settings, high scores and the upgrade shop.
 import Phaser from 'phaser';
 import { COLORS } from '../config/constants.js';
-import { UPGRADES, ENEMY_TYPES } from '../config/balance.js';
+import { UPGRADES, ENEMY_TYPES, KING_UPGRADE_TEXT } from '../config/balance.js';
+import { CHARACTER_LIST, currentCharacter, characterDef } from '../config/characters.js';
 import { Layout } from '../ui/layout.js';
 import { text, button, toggle, backdrop, header, coinBadge, menuNav, fadeTo } from '../ui/widgets.js';
 import { Save } from '../storage/save.js';
@@ -50,8 +51,8 @@ export class LevelSelectScene extends Phaser.Scene {
 const PAGES = [
   {
     title: 'THE MISSION',
-    body: 'CURSES HAVE SEIZED THE MAZE. GUIDE THE SORCERER THROUGH EVERY CORRIDOR AND COLLECT ALL CURSED FRAGMENTS TO SEAL A LEVEL.\n\nEVERY 5TH LEVEL A SPECIAL GRADE CURSE APPEARS - DEFEAT IT TO WIN.\n\nYOU HAVE 3 LIVES. AFTER A HIT YOU ARE INVINCIBLE FOR A MOMENT.',
-    art: (s, x, y) => { s.add.sprite(x - 40, y, 'player').setScale(2).play('player_walk_right'); s.add.sprite(x, y + 4, 'fragment').setScale(2).play('fragment_spin'); s.add.sprite(x + 40, y + 2, 'boss').play('boss_move'); },
+    body: 'CURSES HAVE SEIZED THE MAZE. GUIDE YOUR HERO THROUGH EVERY CORRIDOR AND COLLECT ALL CURSED FRAGMENTS TO SEAL A LEVEL.\n\nEVERY 5TH LEVEL A SPECIAL GRADE CURSE APPEARS - DEFEAT IT TO WIN.\n\nYOU HAVE 3 LIVES. AFTER A HIT YOU ARE INVINCIBLE FOR A MOMENT.',
+    art: (s, x, y) => { const k = currentCharacter().key; s.add.sprite(x - 40, y, k).setScale(2).play(k + '_walk_right'); s.add.sprite(x, y + 4, 'fragment').setScale(2).play('fragment_spin'); s.add.sprite(x + 40, y + 2, 'boss').play('boss_move'); },
   },
   {
     title: 'CONTROLS',
@@ -59,9 +60,14 @@ const PAGES = [
     art: (s, x, y) => { s.add.image(x - 50, y, 'joy_base').setScale(0.6).setAlpha(0.7); s.add.image(x - 50, y, 'joy_knob').setScale(0.6); s.add.image(x + 20, y + 6, 'icon_red').setScale(1.2); s.add.image(x + 44, y - 8, 'icon_blue').setScale(1.2); s.add.image(x + 64, y + 8, 'icon_purple').setScale(1.6); },
   },
   {
-    title: 'ABILITIES',
+    title: 'SORCERER SKILLS',
     body: 'RED - REPULSION (3S): EXPLOSIVE ORB THAT BLASTS AND PUSHES BACK ALL NEARBY CURSES.\n\nBLUE - ATTRACTION (7S): GRAVITY VORTEX THAT PULLS CURSES IN, HOLDS THEM AND DRAINS THEIR LIFE.\n\nPURPLE - ANNIHILATION (20S): CHARGE A SPHERE THAT TEARS THROUGH WALLS AND ERASES EVERYTHING IN ITS PATH.\n\nTIP: BLUE TO GROUP THEM, THEN RED OR PURPLE FOR HUGE COMBOS!',
     art: (s, x, y) => { s.add.sprite(x - 50, y, 'red_orb').setScale(2).play('red_orb_fly'); const v = s.add.image(x, y, 'vortex').setScale(0.7); s.tweens.add({ targets: v, angle: -360, duration: 1400, repeat: -1 }); s.add.sprite(x + 50, y, 'purple_orb').setScale(1.3).play('purple_orb_fly'); },
+  },
+  {
+    title: 'CURSED KING SKILLS',
+    body: 'CLEAVE (2.4S): A POINT-BLANK CRESCENT CUT. DEALS EXTRA DAMAGE THE TOUGHER THE CURSE - ONE SWING SPLITS ARMORED CURSES.\n\nSLICE (6S): A FAN OF INVISIBLE BLADES THAT CUT THROUGH WALLS AND EVERY CURSE IN THEIR PATH.\n\nDEMON SHRINE (22S): RAISE YOUR SHRINE. FOR 3.6S EVERYTHING INSIDE THE RED CIRCLE IS SLOWED AND CUT APART.\n\nTIP: GET CLOSE - THE KING HITS HARDEST UP CLOSE.',
+    art: (s, x, y) => { const c = s.add.image(x - 54, y, 'fx_slash_arc').setScale(1.2); void c; s.add.image(x - 8, y, 'fx_slice').setScale(2); s.add.image(x + 50, y + 22, 'shrine').setOrigin(0.5, 1).setScale(0.75); },
   },
   {
     title: 'THE CURSES',
@@ -184,11 +190,12 @@ export class ShopScene extends Phaser.Scene {
     const rowH = Math.min(56, (H - safeBottom - 60 - top - 20) / keys.length);
     const btns = [];
     this.rows = keys.map((k, i) => {
-      const u = UPGRADES[k], y = top + 24 + i * rowH + rowH / 2;
+      const kingTxt = currentCharacter().id === 'king' ? KING_UPGRADE_TEXT[k] : null;
+      const u = { ...UPGRADES[k], ...(kingTxt || {}) }, y = top + 24 + i * rowH + rowH / 2;
       const g = this.add.graphics();
       g.fillStyle(0x120f28, 0.85).fillRect(10, y - rowH / 2 + 2, W - 20, rowH - 4);
       g.lineStyle(1, COLORS.gold, 0.3).strokeRect(10.5, y - rowH / 2 + 2.5, W - 21, rowH - 5);
-      this.add.image(28, y, u.icon).setScale(1.5);
+      this.add.image(28, y, u.icon).setScale(kingTxt ? 1 : 1.5);
       text(this, 46, y - 12, u.name, { ox: 0, color: 0xffffff });
       text(this, 46, y - 1, u.desc, { ox: 0, color: 0x8a84b0 });
       const pips = this.add.graphics();
@@ -223,5 +230,75 @@ export class ShopScene extends Phaser.Scene {
     }
   }
 }
+
+/* ------------------------------------------------------------------ CHARACTER SELECT */
+export class CharacterScene extends Phaser.Scene {
+  constructor() { super('Character'); }
+  create() {
+    const { W, H, safeBottom } = Layout;
+    this.cameras.main.fadeIn(200);
+    backdrop(this, 0xff2a3d);
+    const top = header(this, 'CHOOSE YOUR HERO', 0xff5a6a);
+    const cw = 128, ch = Math.min(132, (H - top) * 0.3), cy = top + 14 + ch / 2;
+    this.cards = CHARACTER_LIST.map((c, i) => {
+      const x = W / 2 + (i === 0 ? -1 : 1) * (cw / 2 + 6);
+      const bg = this.add.nineslice(x, cy, 'panel', undefined, cw, ch, 6, 6, 6, 6).setTint(c.glow).setInteractive({ useHandCursor: true });
+      const glow = this.add.image(x, cy - 8, 'fx_glow').setTint(c.glow).setBlendMode('ADD').setScale(3).setAlpha(0.25);
+      const def = characterDef(this, c);
+      const spr = this.add.sprite(x, cy + 10, c.key).setScale(3 * (def.scale || 1)).play(c.key + '_idle_down');
+      const name = text(this, x, cy + ch / 2 - 22, c.name, { color: 0xffffff });
+      const tag = text(this, x, cy + ch / 2 - 11, c.tagline, { color: 0x8a84b0 });
+      const check = this.add.image(x + cw / 2 - 12, cy - ch / 2 + 12, 'icon_star').setVisible(false);
+      bg.on('pointerup', () => this.select(c.id, true));
+      return { c, bg, glow, spr, name, tag, check, x };
+    });
+    this.info = this.add.container(0, 0);
+    this.infoY = cy + ch / 2 + 12;
+    const play = button(this, W / 2, H - safeBottom - 56, 180, 26, 'CONFIRM', () => fadeTo(this, 'Menu'), { color: 0xff3b4e });
+    const back = backButton(this);
+    menuNav(this, [play, back], () => fadeTo(this, 'Menu'));
+    this.input.keyboard?.on('keydown', (ev) => {
+      if (ev.code === 'ArrowLeft' || ev.code === 'KeyA') this.select(CHARACTER_LIST[0].id, true);
+      if (ev.code === 'ArrowRight' || ev.code === 'KeyD') this.select(CHARACTER_LIST[1].id, true);
+    });
+    this.select(currentCharacter().id, false);
+    this.time.addEvent({ delay: 2600, loop: true, callback: () => {
+      const card = this.cards.find((k) => k.c.id === Save.data.character);
+      if (!card) return;
+      const kind = ['red', 'blue', 'purple'][Phaser.Math.Between(0, 2)];
+      card.spr.play(card.c.key + '_cast_' + kind);
+      card.spr.once('animationcomplete', () => card.spr.play(card.c.key + '_idle_down'));
+    } });
+  }
+  select(id, sound) {
+    if (Save.data.character !== id) { Save.data.character = id; Save.persist(); }
+    if (sound) { Audio.unlock(); Audio.play('click'); }
+    for (const k of this.cards) {
+      const on = k.c.id === id;
+      k.bg.setAlpha(on ? 1 : 0.4);
+      k.spr.setAlpha(on ? 1 : 0.45);
+      k.glow.setAlpha(on ? 0.35 : 0);
+      k.name.setTint(on ? 0xfff6a0 : 0x8a84b0);
+      k.check.setVisible(on);
+      if (on && sound) { this.tweens.add({ targets: k.spr, y: '-=6', duration: 90, yoyo: true }); k.spr.play(k.c.key + '_victory'); k.spr.once('animationcomplete', () => k.spr.play(k.c.key + '_idle_down')); }
+    }
+    const { W } = Layout;
+    const c = CHARACTERS_BY_ID(id);
+    this.info.removeAll(true);
+    let y = this.infoY;
+    ['red', 'blue', 'purple'].forEach((slot, i) => {
+      const s = c.slots[slot];
+      const g = this.add.graphics();
+      g.fillStyle(0x120f28, 0.85).fillRect(10, y, W - 20, 40);
+      g.lineStyle(1, s.color, 0.5).strokeRect(10.5, y + 0.5, W - 21, 39);
+      this.info.add(g);
+      this.info.add(this.add.image(30, y + 20, s.icon).setScale(slot === 'purple' ? 1.3 : 1.1));
+      this.info.add(text(this, 50, y + 8, `${'JKL'[i]}  ${s.full}`, { ox: 0, oy: 0, color: s.color === 0xb3001b ? 0xff5a6a : s.color }));
+      this.info.add(text(this, 50, y + 19, s.desc, { ox: 0, oy: 0, maxWidth: W - 66, color: 0xd8d4f0 }));
+      y += 44;
+    });
+  }
+}
+const CHARACTERS_BY_ID = (id) => CHARACTER_LIST.find((c) => c.id === id) || CHARACTER_LIST[0];
 
 export { ENEMY_TYPES };

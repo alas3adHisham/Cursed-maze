@@ -10,6 +10,12 @@ public/assets/sprites/player/
 
 You don't need to change any code.
 
+The second hero, the Cursed King, works the same way in `public/assets/sprites/king/`
+(`king.png` + `king.json`, `"key": "king"`). He uses the same animation names: `cast_red` is
+Cleave, `cast_blue` is Slice and `cast_purple` is Demon Shrine. His skill effects are separate images:
+`sprites/fx/slash_arc.png`, `slice.png`, `cut.png`, `shrine.png` and the icons `ui/icon_cleave.png`,
+`icon_slice.png`, `icon_shrine.png`.
+
 ## 1. Draw your sheet
 - All frames must be the **same size**. The default is 24×24 px, but any size works.
 - Put the frames in a grid. Frames are numbered **row by row, left to right, starting at 0**.

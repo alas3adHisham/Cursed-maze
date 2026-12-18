@@ -25,7 +25,7 @@ function save(img, rel, scale = 4) {
 /* =====================================================================
  * PLAYER: the sorcerer (24x24 frames)
  * ===================================================================== */
-const SP = {
+const SORC_PAL = {
   H: '#f0f4ff', h: '#b3bdd6', d: '#6f7894', S: '#f6d0a8', s: '#cf9b78', E: '#62fff2', M: '#22e3cf',
   k: '#170c22', R: '#1b1533', r: '#2b2456', L: '#463c86', P: '#9a5cff', p: '#5e35c4', n: '#241c40', B: '#0c0916',
 };
@@ -75,6 +75,11 @@ const HEAD_SIDE = [
   '.......dhsSSSSSkS.......',
   '........ssSSSSs.........',
 ];
+// The character being drawn: palette, head templates and hand-energy colours.
+let SP = SORC_PAL;
+let HEADS = { down: HEAD_DOWN, up: HEAD_UP, side: HEAD_SIDE };
+let GLOW = ['#62fff2', '#b47cff'];
+
 const TORSO_DOWN = [
   '........RPSS',
   '........RRPk',
@@ -154,7 +159,7 @@ function sorcerer(o) {
   const low = arms.filter((a) => a[3] >= 12 + b);
   const high = arms.filter((a) => a[3] < 12 + b);
   low.forEach((a) => drawArm(img, ...a));
-  const head = sdir === 'down' ? HEAD_DOWN : sdir === 'up' ? HEAD_UP : HEAD_SIDE;
+  const head = sdir === 'down' ? HEADS.down : sdir === 'up' ? HEADS.up : HEADS.side;
   img.stamp(head, 0, b, SP, sdir !== 'side');
   if (o.eyes === 'closed') img.replace(SP.E, SP.k);
   high.forEach((a) => drawArm(img, ...a));
@@ -165,8 +170,8 @@ function sorcerer(o) {
     const ph = o.phase || 0;
     arms.forEach((a, i) => {
       const hx = a[2], hy = a[3];
-      const c1 = (ph + i) % 2 ? '#62fff2' : '#b47cff';
-      const c2 = (ph + i) % 2 ? '#b47cff' : '#62fff2';
+      const c1 = (ph + i) % 2 ? GLOW[0] : GLOW[1];
+      const c2 = (ph + i) % 2 ? GLOW[1] : GLOW[0];
       glowPx(img, hx - 1, hy + 2 + ((ph + i) % 2), c1, 'aa');
       glowPx(img, hx + 2, hy + 1 - ((ph + i) % 2), c2, 'aa');
       glowPx(img, hx + (ph % 2), hy - 1, c1, '66');
@@ -189,7 +194,7 @@ function sparks(img, cx, cy, n, c, rng, spread) {
   for (let i = 0; i < n; i++) img.set(cx + (rng() * 2 - 1) * spread, cy + (rng() * 2 - 1) * spread, c);
 }
 
-function buildPlayer() {
+function buildPlayer(kind = 'sorcerer') {
   const frames = [];
   const anims = {};
   const add = (name, list, frameRate, repeat = -1) => {
@@ -207,6 +212,8 @@ function buildPlayer() {
   const steps = [1, 0, -1, 0];
   for (const d of ['down', 'up', 'left', 'right'])
     add('walk_' + d, steps.map((s, i) => mk(d, { step: s, bob: i % 2, hem: -s, phase: i })), 10);
+  if (kind === 'king') kingCasts(add, rng);
+  else {
   // RED: wind-up, thrust, release
   add('cast_red', [
     sorcerer({ arms: [[7, 13, 6, 18], [15, 13, 14, 15]], phase: 0, fx: (im) => orb(im, 15.5, 15.5, 2, ['#ff3b4ecc', '#ffd0d0']) }),
@@ -231,6 +238,7 @@ function buildPlayer() {
     sorcerer({ arms: [[7, 13, 10, 6], [15, 13, 12, 6]], phase: 0, eyes: 'open', fx: (im) => { orb(im, 12, 3.5, 3.5, ['#7a1fe0cc', '#c070ff', '#ffffff']); sparks(im, 12, 4, 6, '#e3b8ff', rng, 5); } }),
     sorcerer({ arms: [[7, 13, 10, 6], [15, 13, 12, 6]], phase: 1, fx: (im) => { im.ring(12, 4, 5.5, 1, '#d79bff'); orb(im, 12, 4, 3.8, ['#9b30ff', '#e6c2ff', '#ffffff']); sparks(im, 12, 4, 10, '#ffffff', rng, 7); } }),
   ], 6.5, 0);
+  }
   const hurtArms = [[7, 13, 4, 10], [15, 13, 18, 10]];
   add('hurt', [
     sorcerer({ arms: hurtArms, eyes: 'closed', shiftX: -1, handGlow: false }),
@@ -249,7 +257,7 @@ function buildPlayer() {
         if (!o.alpha(x, y)) continue;
         if (r() < frac) {
           o.clear(x, y);
-          if (r() < 0.25) out.set(x + Math.round(r() * 2 - 1), y - 1 - Math.floor(r() * 5), r() < 0.5 ? '#b47cffdd' : '#62fff2dd');
+          if (r() < 0.25) out.set(x + Math.round(r() * 2 - 1), y - 1 - Math.floor(r() * 5), r() < 0.5 ? GLOW[1] + 'dd' : GLOW[0] + 'dd');
         }
       }
     o.blit(out, 0, 0);
@@ -260,11 +268,167 @@ function buildPlayer() {
   add('victory', [0, 1, 2, 3].map((i) => sorcerer({
     arms: [[7, 13, 6, 18], [15, 13, 18, 6]], bob: i % 2 ? 0 : 0, phase: i,
     fx: (im) => {
-      orb(im, 19, 4.5, 1.5 + (i % 2), ['#22e3cfcc', '#c8fff8']);
-      sparks(im, 19, 5, 3 + i, i % 2 ? '#b47cff' : '#62fff2', rng, 4 + i);
+      orb(im, 19, 4.5, 1.5 + (i % 2), [GLOW[0] + 'cc', '#ffffff']);
+      sparks(im, 19, 5, 3 + i, i % 2 ? GLOW[1] : GLOW[0], rng, 4 + i);
     },
   })), 6, -1);
   return { frames, anims };
+}
+
+/* =====================================================================
+ * SECOND CHARACTER: the Cursed King (original design)
+ * crimson swept-back hair, black demon markings, white kimono with black trim
+ * ===================================================================== */
+const KING_PAL = {
+  H: '#f0485c', h: '#b01e3a', d: '#5e0f22', S: '#f2c4a0', s: '#c98d6e', E: '#ff2a3d', M: '#140a12',
+  k: '#170c22', R: '#e6e1ec', r: '#b9b0c8', L: '#ffffff', P: '#1a1020', p: '#3a2438', n: '#2a1e30', B: '#0c0916',
+};
+const KING_HEAD_DOWN = [
+  '..........H.',
+  '....H...HH.H',
+  '...hHH.HHHHH',
+  '...hHHHHHHHH',
+  '..dhHHHHHHHH',
+  '...dhhHHHhHH',
+  '....dhSSMSSS',
+  '.....hSkkSSS',
+  '.....hSEESSS',
+  '.....dSMSSSS',
+  '......SMMSSS',
+  '.......sSSkk',
+  '........ssSS',
+];
+const KING_GLOW = ['#ff2a3d', '#ff9a9a'];
+
+function withKing(fn) {
+  const prev = [SP, HEADS, GLOW];
+  SP = KING_PAL;
+  HEADS = { down: KING_HEAD_DOWN, up: HEAD_UP, side: HEAD_SIDE };
+  GLOW = KING_GLOW;
+  try { return fn(); } finally { [SP, HEADS, GLOW] = prev; }
+}
+
+// crescent slash: centre (cx,cy), radius r, facing angle a (rad), half-span (rad)
+function crescent(im, cx, cy, r, a, span, cols, thick = 2) {
+  for (let t = -span; t <= span; t += 0.02) {
+    const k = 1 - Math.abs(t) / span; // thickest in the middle
+    for (let w = 0; w < Math.max(1, Math.round(thick * k + 0.4)); w++) {
+      const rr = r - w;
+      im.set(cx + Math.cos(a + t) * rr, cy + Math.sin(a + t) * rr, cols[Math.min(cols.length - 1, w)]);
+    }
+  }
+}
+function flames(im, n, rng, cols) {
+  const pts = [];
+  for (let y = 0; y < im.h; y++) for (let x = 0; x < im.w; x++) if (im.alpha(x, y) > 200 && (im.alpha(x - 1, y) < 40 || im.alpha(x + 1, y) < 40 || im.alpha(x, y - 1) < 40)) pts.push([x, y]);
+  for (let i = 0; i < n && pts.length; i++) {
+    const [x, y] = pts[Math.floor(rng() * pts.length)];
+    const len = 1 + Math.floor(rng() * 3);
+    for (let j = 1; j <= len; j++) im.set(x + Math.round(rng() * 2 - 1), y - j, cols[Math.min(cols.length - 1, j - 1)]);
+  }
+}
+
+function kingCasts(add, rng) {
+  // CLEAVE: arm drawn back over the shoulder, then a wide crimson crescent swipe
+  add('cast_red', [
+    sorcerer({ arms: [[7, 13, 6, 18], [15, 13, 17, 8]], phase: 0 }),
+    sorcerer({ arms: [[7, 13, 6, 18], [15, 13, 19, 16]], phase: 1, fx: (im) => crescent(im, 13, 13, 10, 0, 1.2, ['#ffffff', '#ff6a7a', '#b3001b'], 3) }),
+    sorcerer({ arms: [[7, 13, 6, 18], [15, 13, 19, 16]], phase: 0, fx: (im) => { crescent(im, 13, 13, 11, 0.2, 1.0, ['#ff6a7aaa', '#b3001b88'], 2); sparks(im, 21, 14, 6, '#ff9a9a', rng, 4); } }),
+  ], 14, 0);
+  // SLICE: hands cross at the chest, then a flick that throws invisible blades
+  add('cast_blue', [
+    sorcerer({ arms: [[7, 13, 13, 15], [15, 13, 9, 15]], phase: 0 }),
+    sorcerer({ arms: [[7, 13, 6, 18], [15, 13, 19, 13]], phase: 1, fx: (im) => { [10, 13, 16].forEach((y) => im.line(19, y, 23, y - 3, '#ffffff')); } }),
+    sorcerer({ arms: [[7, 13, 6, 18], [15, 13, 19, 13]], phase: 0, fx: (im) => { [9, 13, 17].forEach((y) => im.line(20, y, 23, y - 2, '#ffd0e0aa')); } }),
+  ], 12, 0);
+  // DEMON SHRINE: hands joined in a seal, dark crimson flames rise around him
+  const seal = [[7, 13, 10, 14], [15, 13, 12, 14]];
+  add('cast_purple', [0, 1, 2, 3].map((i) => sorcerer({
+    arms: seal, phase: i,
+    fx: (im) => {
+      flames(im, 6 + i * 8, rng, ['#ff2a3d', '#b3001b', '#3a0010']);
+      if (i >= 2) { im.set(9, 8, '#ffffff'); im.set(14, 8, '#ffffff'); }
+      if (i === 3) im.ring(12, 13, 11, 1, '#ff2a3d88');
+    },
+  })), 5, 0);
+}
+
+function slashArc() {
+  const im = new Img(32, 32);
+  crescent(im, 10, 16, 14, 0, 1.25, ['#ffffff', '#ffd0d8', '#ff3b4e', '#b3001b'], 4);
+  crescent(im, 10, 16, 9, 0, 0.9, ['#ff6a7a99'], 1);
+  return im;
+}
+function sliceBlade() {
+  const im = new Img(12, 14);
+  crescent(im, -1, 7, 11, 0, 0.62, ['#ffffff', '#ffb0c8', '#ff3b6e'], 3);
+  return im.outline('#3a0010');
+  return im;
+}
+function cutLine() {
+  const im = new Img(22, 3);
+  im.rect(2, 1, 18, 1, '#ffffff');
+  im.rect(0, 1, 2, 1, '#ff3b4e'); im.rect(20, 1, 2, 1, '#ff3b4e');
+  im.rect(6, 0, 10, 1, '#ff9aa888'); im.rect(6, 2, 10, 1, '#ff9aa888');
+  return im;
+}
+function shrine() {
+  const im = new Img(56, 60);
+  const dark = '#1a0608', wood = '#5a0a14', woodL = '#8a1a28', black = '#0a0003';
+  // skull pile at the base
+  for (let i = 0; i < 9; i++) {
+    const x = 5 + i * 5.6, y = 55 - (i % 2) * 2;
+    im.disc(x, y, 2.8, '#e8e0d0');
+    im.set(x - 1, y - 0.5, black); im.set(x + 0.6, y - 0.5, black);
+  }
+  im.rect(6, 44, 44, 6, '#2a0a10');
+  im.rect(6, 44, 44, 1, '#4a1420');
+  // pillars
+  im.rect(11, 20, 4, 24, wood); im.rect(11, 20, 1, 24, woodL);
+  im.rect(41, 20, 4, 24, wood); im.rect(41, 20, 1, 24, woodL);
+  // the maw inside the shrine
+  im.rect(16, 22, 24, 22, black);
+  for (let y = 26; y < 44; y++) for (let x = 18; x < 38; x++) {
+    const d = Math.hypot(x - 28, y - 35) / 12;
+    if (d < 1) im.set(x, y, `#ff2a3d${Math.round((1 - d) * 200).toString(16).padStart(2, '0')}`);
+  }
+  for (let x = 17; x < 39; x += 3) { im.set(x, 23, '#f0f0f0'); im.set(x + 1, 24, '#f0f0f0'); im.set(x, 43, '#f0f0f0'); im.set(x + 1, 42, '#f0f0f0'); }
+  im.set(24, 31, '#ffffff'); im.set(32, 31, '#ffffff');
+  // two-tier curved roof with horns
+  const roof = (y, x0, x1, h) => {
+    for (let x = x0; x <= x1; x++) {
+      const e = Math.min(x - x0, x1 - x) ;
+      const lift = e < 4 ? 4 - e : 0;
+      im.rect(x, y - lift, 1, h, dark);
+      im.set(x, y - lift, '#3a0c14');
+      im.set(x, y - lift + h - 1, '#ff2a3d');
+    }
+  };
+  roof(15, 1, 54, 5);
+  im.rect(14, 11, 28, 4, wood);
+  roof(7, 9, 46, 4);
+  im.line(20, 4, 16, 0, '#e8e0d0'); im.line(36, 4, 40, 0, '#e8e0d0');
+  im.rect(26, 2, 4, 4, '#ff2a3d'); im.set(27, 3, '#ffffff');
+  return im.outline('#000000');
+}
+function iconCleave() {
+  const im = new Img(20, 20);
+  crescent(im, 5, 10, 11, 0, 1.15, ['#ffffff', '#ff6a7a', '#b3001b'], 4);
+  return im.outline(EO);
+}
+function iconSlice() {
+  const im = new Img(20, 20);
+  [[3, 14, 14, 3], [6, 17, 17, 6], [3, 8, 9, 2]].forEach(([a, b, c, d], i) => { im.line(a, b, c, d, i === 1 ? '#ffffff' : '#ffb0c8', 2); });
+  return im.outline(EO);
+}
+function iconShrine() {
+  const full = shrine();
+  const im = new Img(20, 20);
+  for (let y = 0; y < 20; y++) for (let x = 0; x < 20; x++) {
+    const p = full.get(Math.floor(x * 2.8), Math.floor(y * 3));
+    if (p && p[3] > 100) im.set(x, y, p);
+  }
+  return im;
 }
 
 /* =====================================================================
@@ -781,6 +945,20 @@ function main() {
     origin: [0.5, 0.72], scale: 1, hitRadius: 6, animations: pl.anims,
   });
 
+  // ---- second character: the Cursed King
+  const kg = withKing(() => buildPlayer('king'));
+  const kingSheet = sheet(kg.frames, 8);
+  const kjPath = path.join(OUT, 'sprites/king/king.json');
+  const kCustom = fs.existsSync(kjPath) && JSON.parse(fs.readFileSync(kjPath, 'utf8')).custom === true;
+  if (!kCustom) {
+    save(kingSheet, 'sprites/king/king.png', 3);
+    writeJSON(kjPath, {
+      _comment: 'Cursed King sprite definition (same format as player.json). cast_red = CLEAVE, cast_blue = SLICE, cast_purple = DEMON SHRINE.',
+      key: 'king', image: 'king.png', frameWidth: 24, frameHeight: 24,
+      origin: [0.5, 0.72], scale: 1, hitRadius: 6, animations: kg.anims,
+    });
+  }
+
   // ---- enemies
   const four = [0, 1, 2, 3];
   const enemies = [];
@@ -828,6 +1006,13 @@ function main() {
   image('fx_smoke', smoke, 'sprites/fx/smoke.png');
 
   image('icon_red', iconRed(), 'ui/icon_red.png');
+  image('icon_cleave', iconCleave(), 'ui/icon_cleave.png');
+  image('icon_slice', iconSlice(), 'ui/icon_slice.png');
+  image('icon_shrine', iconShrine(), 'ui/icon_shrine.png');
+  image('fx_slash_arc', slashArc(), 'sprites/fx/slash_arc.png');
+  image('fx_slice', sliceBlade(), 'sprites/fx/slice.png');
+  image('fx_cut', cutLine(), 'sprites/fx/cut.png');
+  image('shrine', shrine(), 'sprites/fx/shrine.png');
   image('icon_blue', iconBlue(), 'ui/icon_blue.png');
   image('icon_purple', iconPurple(), 'ui/icon_purple.png');
   image('icon_pause', iconPause(), 'ui/icon_pause.png');
@@ -882,6 +1067,8 @@ function main() {
     scaledAll.forEach((i) => { out.blit(i, 4, y); y += i.h + 6; });
     out.save(path.join(PREVIEW, 'contact.png'));
     playerSheet.scaled(5).save(path.join(PREVIEW, 'player_x5.png'));
+    kingSheet.scaled(5).save(path.join(PREVIEW, 'king_x5.png'));
+    const fxp = new Img(160, 70); fxp.rect(0, 0, 160, 70, '#20203a'); fxp.blit(shrine(), 2, 4); fxp.blit(slashArc(), 62, 4); fxp.blit(iconCleave(), 98, 4); fxp.blit(iconSlice(), 120, 4); fxp.blit(iconShrine(), 140, 4); fxp.blit(sliceBlade(), 98, 34); fxp.blit(cutLine(), 120, 36); fxp.scaled(5).save(path.join(PREVIEW, 'king_fx_x5.png'));
   }
   console.log(`Assets generated: ${previews.length} images, ${pl.frames.length} player frames.`);
 }

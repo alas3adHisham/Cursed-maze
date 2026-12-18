@@ -4,7 +4,7 @@ import { computeLayout } from './ui/layout.js';
 import { BootScene } from './scenes/BootScene.js';
 import { PreloadScene } from './scenes/PreloadScene.js';
 import { MenuScene } from './scenes/MenuScene.js';
-import { LevelSelectScene, HowToScene, SettingsScene, HighScoresScene, ShopScene } from './scenes/MenuScreens.js';
+import { LevelSelectScene, HowToScene, SettingsScene, HighScoresScene, ShopScene, CharacterScene } from './scenes/MenuScreens.js';
 import { GameScene } from './scenes/GameScene.js';
 import { UIScene } from './scenes/UIScene.js';
 import { PauseScene, ResultScene } from './scenes/Overlays.js';
@@ -28,7 +28,7 @@ const game = new Phaser.Game({
   input: { activePointers: 5, touch: { capture: true } },
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   disableContextMenu: true,
-  scene: [BootScene, PreloadScene, MenuScene, LevelSelectScene, HowToScene, SettingsScene, HighScoresScene, ShopScene, GameScene, UIScene, PauseScene, ResultScene],
+  scene: [BootScene, PreloadScene, MenuScene, LevelSelectScene, HowToScene, SettingsScene, HighScoresScene, ShopScene, CharacterScene, GameScene, UIScene, PauseScene, ResultScene],
 });
 window.__game = game; // handy for debugging / automated tests
 

@@ -88,6 +88,23 @@ class AudioEngine {
     this.tone({ type: 'square', f0: 260, f1: 90, dur: 0.18, vol: 0.15, detune: 12 });
     this.noiseBurst({ dur: 0.12, vol: 0.2, f0: 4000, f1: 800 });
   }
+  // the Cursed King
+  sfx_cleave() {
+    this.noiseBurst({ dur: 0.16, vol: 0.4, filter: 'highpass', f0: 1200, f1: 6000, q: 0.7 });
+    this.noiseBurst({ dur: 0.22, vol: 0.25, filter: 'bandpass', f0: 4000, f1: 600, q: 3, at: 0.03 });
+    this.tone({ type: 'sawtooth', f0: 180, f1: 60, dur: 0.18, vol: 0.22 });
+  }
+  sfx_slice(o) {
+    if (o.soft) { this.noiseBurst({ dur: 0.05, vol: 0.08, filter: 'highpass', f0: 3000 + Math.random() * 3000, f1: 8000, q: 1 }); return; }
+    [0, 0.04, 0.08].forEach((at) => this.noiseBurst({ dur: 0.09, vol: 0.22, filter: 'bandpass', f0: 2500, f1: 9000, q: 5, at }));
+    this.tone({ type: 'triangle', f0: 1800, f1: 2600, dur: 0.08, vol: 0.08 });
+  }
+  sfx_shrine() {
+    // a deep temple bell under a rising choir of detuned saws
+    [0, 0.45].forEach((at) => { this.tone({ type: 'sine', f0: 110, f1: 104, dur: 1.4, vol: 0.45, at }); this.tone({ type: 'sine', f0: 277, f1: 270, dur: 1.0, vol: 0.12, at }); });
+    for (let i = 0; i < 3; i++) this.tone({ type: 'sawtooth', f0: 55 * (i + 2), f1: 55 * (i + 2) * 1.5, dur: 0.9, vol: 0.06, attack: 0.4, detune: i * 9 - 9 });
+    this.noiseBurst({ dur: 1.0, vol: 0.18, filter: 'bandpass', f0: 150, f1: 1200, q: 3, at: 0.1 });
+  }
   sfx_explode() {
     this.noiseBurst({ dur: 0.35, vol: 0.45, f0: 3000, f1: 80 });
     this.tone({ type: 'sine', f0: 140, f1: 40, dur: 0.3, vol: 0.4 });

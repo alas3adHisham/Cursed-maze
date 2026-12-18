@@ -1,7 +1,9 @@
 // RED (repulsion), BLUE (attraction) and PURPLE (annihilation), plus all projectiles.
 import Phaser from 'phaser';
-import { TILE, COLORS } from '../config/constants.js';
+import { TILE, COLORS, MAZE_W, MAZE_H } from '../config/constants.js';
 import { Audio, vibrate } from '../audio/audio.js';
+
+const life01 = (pr) => pr.life / pr.maxLife;
 
 export class Abilities {
   constructor(scene) {
@@ -11,14 +13,21 @@ export class Abilities {
     this.projectiles = [];
     this.vortices = [];
     this.charge = null;
+    this.domain = null;
+    this.king = scene.ch?.id === 'king';
   }
   get bal() { return this.scene.bal; }
   maxCd(k) {
+    if (this.king) {
+      if (k === 'red') return this.bal.cleave.cooldown;
+      if (k === 'blue') return this.bal.slice.cooldown;
+      return this.scene.stats.purpleCooldown + this.bal.shrine.cdExtra;
+    }
     if (k === 'red') return this.bal.red.cooldown;
     if (k === 'blue') return this.bal.blue.cooldown;
     return this.scene.stats.purpleCooldown;
   }
-  ready(k) { return this.cd[k] <= 0 && !this.charge; }
+  ready(k) { return this.cd[k] <= 0 && !this.charge && !(k === 'purple' && this.domain); }
   boostCooldowns(time) {
     for (const k of Object.keys(this.cd)) this.cd[k] *= 0.5;
     this.cdBoost = time;
@@ -57,7 +66,11 @@ export class Abilities {
     if (s.state !== 'play' || s.player.dead) return false;
     if (!this.ready(kind)) { if (this.cd[kind] > 0) Audio.play('deny'); return false; }
     this.cd[kind] = this.maxCd(kind);
-    if (kind === 'red') this.castRed(aim);
+    if (this.king) {
+      if (kind === 'red') this.castCleave(aim);
+      else if (kind === 'blue') this.castSlice(aim);
+      else this.startShrine();
+    } else if (kind === 'red') this.castRed(aim);
     else if (kind === 'blue') this.castBlue(aim);
     else this.startPurple(aim);
     s.events.emit('cast', kind);
@@ -185,6 +198,144 @@ export class Abilities {
     vibrate([60, 30, 90]);
   }
 
+
+  // ---- the Cursed King ------------------------------------------------------
+  castCleave(aim) {
+    const s = this.scene, p = s.player, b = this.bal.cleave;
+    const dir = aim ? aim.clone().normalize() : this.autoDir(b.radius + 30, true);
+    p.playCast('red', 0.24);
+    const ang = Math.atan2(dir.y, dir.x);
+    const cx = p.x + dir.x * 4, cy = p.y - 4 + dir.y * 4;
+    const arc = s.add.image(cx, cy, 'fx_slash_arc').setOrigin(0.3, 0.5).setRotation(ang - 0.9).setDepth(32).setBlendMode('ADD').setScale(0.9);
+    s.tweens.add({ targets: arc, rotation: ang + 0.5, scale: 1.25, alpha: { from: 1, to: 0 }, duration: 200, ease: 'Cubic.easeOut', onComplete: () => arc.destroy() });
+    s.fx.light(cx + dir.x * 16, cy + dir.y * 16, 0xff2a3d, 2, 180);
+    s.fx.shake(0.005, 110);
+    Audio.play('cleave');
+    vibrate(22);
+    const base = s.stats.redDamage;
+    for (const e of s.enemies) {
+      if (!e.active) continue;
+      const dx = e.x - p.x, dy = e.y - (p.y - 4), d = Math.hypot(dx, dy);
+      if (d > b.radius + e.radius) continue;
+      const da = Math.abs(Phaser.Math.Angle.Wrap(Math.atan2(dy, dx) - ang));
+      if (d > 10 && da > b.arc) continue;
+      if (!this.los(p.x, p.y - 4, e.x, e.y) && d > 14) continue;
+      const dmg = e.isBoss ? base * b.bossMul : base + e.maxHp * b.hpFrac;
+      this.cutFx(e.x, e.y, ang + Math.PI / 2 + (Math.random() - 0.5));
+      const killed = s.damageEnemy(e, dmg, 'red');
+      if (!killed) e.knockback(dx || dir.x, dy || dir.y, b.knockTiles);
+    }
+  }
+
+  castSlice(aim) {
+    const s = this.scene, p = s.player, b = this.bal.slice;
+    const dir = aim ? aim.clone().normalize() : this.autoDir(b.range, true);
+    p.playCast('blue', 0.22);
+    const n = s.stats.sliceBlades;
+    const ang = Math.atan2(dir.y, dir.x);
+    for (let i = 0; i < n; i++) {
+      const a = ang + (n === 1 ? 0 : (i / (n - 1) - 0.5) * 2 * b.spread);
+      const vx = Math.cos(a), vy = Math.sin(a);
+      const x = p.x + vx * 6, y = p.y - 4 + vy * 6;
+      const spr = s.add.image(x, y, 'fx_slice').setRotation(a).setDepth(31).setBlendMode('ADD');
+      this.projectiles.push({ kind: 'slice', spr, x, y, vx: vx * b.speed, vy: vy * b.speed, life: b.life, maxLife: b.life, hit: new Set(), dir: { x: vx, y: vy } });
+    }
+    s.fx.burst(p.x + dir.x * 8, p.y - 4 + dir.y * 8, 0xffd0e0, 8);
+    s.fx.shake(0.003, 80);
+    Audio.play('slice');
+    vibrate(15);
+  }
+
+  cutFx(x, y, rot) {
+    const s = this.scene;
+    const c = s.add.image(x, y, 'fx_cut').setRotation(rot).setDepth(33).setBlendMode('ADD').setScale(0.3, 1);
+    s.tweens.add({ targets: c, scaleX: 1.1, alpha: { from: 1, to: 0 }, duration: 220, ease: 'Cubic.easeOut', onComplete: () => c.destroy() });
+    s.fx.burst(x, y, 0xff3b4e, 3);
+  }
+
+  startShrine() {
+    const s = this.scene, p = s.player, b = this.bal.shrine;
+    p.playCast('purple', b.charge + 0.2);
+    p.frozen = true;
+    const L = s.cameras.main;
+    // darkness falls, the shrine rises behind the King
+    const dark = s.add.rectangle(L.midPoint.x, L.midPoint.y, L.width * 2, L.height * 2, 0x14000a, 0).setDepth(14);
+    s.tweens.add({ targets: dark, fillAlpha: 0.55, duration: b.charge * 1000 });
+    const shrine = s.add.image(p.x, p.y + 4, 'shrine').setOrigin(0.5, 1).setDepth(15).setAlpha(0).setScale(1, 0.2);
+    s.tweens.add({ targets: shrine, alpha: 1, scaleY: 1, duration: b.charge * 1000, ease: 'Back.easeOut' });
+    const ring = s.add.graphics().setDepth(16);
+    // keep the domain's circle inside the maze
+    const clip = s.make.graphics({ add: false }).fillStyle(0xffffff).fillRect(0, 0, MAZE_W, MAZE_H);
+    ring.setMask(clip.createGeometryMask());
+    ring.clipGfx = clip;
+    const em = s.add.particles(p.x, p.y, 'fx_dot', {
+      emitZone: { type: 'random', source: new Phaser.Geom.Circle(0, 0, 30) },
+      speedY: { min: -60, max: -20 }, lifespan: 500, frequency: 16, quantity: 2,
+      scale: { start: 1.6, end: 0 }, tint: [0xff2a3d, 0xb3001b, 0xff9a9a], blendMode: 'ADD',
+    }).setDepth(41);
+    this.charge = { t: b.charge, shrine: true, em, dark, shrineImg: shrine, ring };
+    s.fx.slowmo(0.3, b.charge * 1000);
+    s.fx.shake(0.004, b.charge * 1000);
+    s.cameras.main.zoomTo(1.07, b.charge * 1000, 'Quad.easeIn');
+    Audio.play('shrine');
+    vibrate([20, 60, 20, 60, 40]);
+  }
+
+  openShrine() {
+    const s = this.scene, p = s.player, b = this.bal.shrine, c = this.charge;
+    this.charge = null;
+    c.em.destroy();
+    p.frozen = false;
+    s.cameras.main.zoomTo(1, 300);
+    s.fx.flash(0xff2a3d, 260, 0.7);
+    s.fx.shake(0.014, 400);
+    s.fx.ring(p.x, p.y, 0xff2a3d, b.radius, 600);
+    vibrate([60, 30, 120]);
+    this.domain = { t: b.duration, tick: 0, dark: c.dark, shrine: c.shrineImg, ring: c.ring, x: p.x, y: p.y };
+    s.tweens.add({ targets: c.dark, fillAlpha: 0.35, duration: 300 });
+  }
+
+  endShrine() {
+    const s = this.scene, d = this.domain;
+    this.domain = null;
+    s.tweens.add({ targets: [d.dark], fillAlpha: 0, duration: 400, onComplete: () => d.dark.destroy() });
+    s.tweens.add({ targets: d.shrine, alpha: 0, scaleY: 0.2, duration: 400, onComplete: () => d.shrine.destroy() });
+    d.ring.clipGfx?.destroy();
+    d.ring.destroy();
+  }
+
+  updateShrine(dt) {
+    const s = this.scene, b = this.bal.shrine, d = this.domain, p = s.player;
+    d.t -= dt;
+    // the domain stays anchored where it was opened
+    d.ring.clear();
+    const pulse = 0.5 + 0.3 * Math.sin(d.t * 14);
+    d.ring.lineStyle(2, 0xff2a3d, pulse).strokeCircle(d.x, d.y, b.radius);
+    d.ring.lineStyle(1, 0xff9a9a, pulse * 0.5).strokeCircle(d.x, d.y, b.radius - 4);
+    d.ring.fillStyle(0xff2a3d, 0.06).fillCircle(d.x, d.y, b.radius);
+    d.tick -= dt;
+    const tickNow = d.tick <= 0;
+    if (tickNow) {
+      d.tick = b.tick;
+      // random cuts filling the domain
+      for (let i = 0; i < 3; i++) {
+        const a = Math.random() * Math.PI * 2, r = Math.random() * b.radius;
+        this.cutFx(d.x + Math.cos(a) * r, d.y + Math.sin(a) * r, Math.random() * Math.PI);
+      }
+      Audio.play('slice', { soft: true });
+    }
+    for (const e of s.enemies) {
+      if (!e.active) continue;
+      if (Math.hypot(e.x - d.x, e.y - d.y) > b.radius + e.radius) continue;
+      e.slow = 0.3;
+      if (tickNow) {
+        this.cutFx(e.x, e.y, Math.random() * Math.PI);
+        s.damageEnemy(e, (e.isBoss ? b.bossDps : b.dps) * b.tick, 'purple', true);
+      }
+    }
+    if (d.t <= 0 || p.dead) this.endShrine();
+  }
+
   // ---- per-frame update ---------------------------------------------------
   update(dt, realDt) {
     const s = this.scene;
@@ -195,10 +346,13 @@ export class Abilities {
     if (this.charge) {
       this.charge.t -= realDt;
       const p = s.player;
-      this.charge.em.setPosition(p.x, p.y - 12);
-      this.charge.core.setPosition(p.x, p.y - 12);
-      if (this.charge.t <= 0) this.firePurple();
+      if (!this.charge.shrine) {
+        this.charge.em.setPosition(p.x, p.y - 12);
+        this.charge.core.setPosition(p.x, p.y - 12);
+      }
+      if (this.charge.t <= 0) { if (this.charge.shrine) this.openShrine(); else this.firePurple(); }
     }
+    if (this.domain) this.updateShrine(dt);
 
     // projectiles
     const W = s.grid.cols * TILE, H = s.grid.rows * TILE;
@@ -216,6 +370,18 @@ export class Abilities {
         }
         if (boom) { this.explodeRed(pr); done = true; }
         else if (Math.random() < 0.5) s.fx.burst(pr.x, pr.y, COLORS.red, 1);
+      } else if (pr.kind === 'slice') {
+        // blades cut straight through walls (sparks where they pass)
+        if (s.grid.isWall(Math.floor(pr.x / TILE), Math.floor(pr.y / TILE)) && Math.random() < 0.25) s.fx.burst(pr.x, pr.y, 0xffd0e0, 1);
+        for (const e of s.enemies) {
+          if (!e.active || pr.hit.has(e)) continue;
+          if (Math.hypot(e.x - pr.x, e.y - pr.y) < e.radius + 4) {
+            pr.hit.add(e);
+            this.cutFx(e.x, e.y, Math.atan2(pr.vy, pr.vx) + Math.PI / 2);
+            s.damageEnemy(e, s.stats.sliceDamage, 'blue');
+          }
+        }
+        if (life01(pr) < 0.3) pr.spr.setAlpha(life01(pr) / 0.3);
       } else if (pr.kind === 'purple') {
         for (const e of s.enemies) {
           if (!e.active || pr.hit.has(e)) continue;
@@ -273,7 +439,8 @@ export class Abilities {
   destroy() {
     this.projectiles.forEach((p) => { p.spr.destroy(); p.glow?.destroy(); p.trail?.destroy(); });
     this.vortices.forEach((v) => { v.spr.destroy(); v.glow.destroy(); v.swirl.destroy(); });
-    if (this.charge) { this.charge.em.destroy(); this.charge.core.destroy(); }
-    this.projectiles = []; this.vortices = []; this.charge = null;
+    if (this.charge) { this.charge.em.destroy(); this.charge.core?.destroy(); this.charge.dark?.destroy(); this.charge.shrineImg?.destroy(); this.charge.ring?.destroy(); }
+    if (this.domain) { this.domain.dark.destroy(); this.domain.shrine.destroy(); this.domain.ring.destroy(); }
+    this.projectiles = []; this.vortices = []; this.charge = null; this.domain = null;
   }
 }

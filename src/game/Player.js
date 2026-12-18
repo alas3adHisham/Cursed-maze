@@ -4,7 +4,9 @@ import { GridMover } from './GridMover.js';
 const DIR_NAME = (dx, dy) => (dx > 0 ? 'right' : dx < 0 ? 'left' : dy < 0 ? 'up' : 'down');
 
 export class Player {
-  constructor(scene, grid, spawn, def) {
+  constructor(scene, grid, spawn, def, ch) {
+    this.ch = ch;
+    this.k = ch.key;
     this.scene = scene;
     this.def = def; // player.json
     this.mover = new GridMover(grid, spawn.x, spawn.y);
@@ -15,9 +17,9 @@ export class Player {
     this.frozen = false;
     this.dead = false;
     this.speedBuff = 0;
-    this.glow = scene.add.image(0, 0, 'fx_glow').setBlendMode('ADD').setTint(0x3ff5e0).setAlpha(0.35).setScale(1.4).setDepth(9);
-    this.sprite = scene.add.sprite(0, 0, 'player').setOrigin(def.origin[0], def.origin[1]).setScale(def.scale || 1).setDepth(20);
-    this.sprite.play('player_idle_up');
+    this.glow = scene.add.image(0, 0, 'fx_glow').setBlendMode('ADD').setTint(ch.glow).setAlpha(0.35).setScale(1.4).setDepth(9);
+    this.sprite = scene.add.sprite(0, 0, this.k).setOrigin(def.origin[0], def.origin[1]).setScale(def.scale || 1).setDepth(20);
+    this.sprite.play(this.k + '_idle_up');
     this.sync();
   }
   get x() { return this.mover.x; }
@@ -52,25 +54,25 @@ export class Player {
   animate() {
     if (this.dead || this.castLock > 0 || this.hurtLock > 0) return;
     const dir = DIR_NAME(this.facing.x, this.facing.y);
-    const key = this.mover.moving ? `player_walk_${dir}` : `player_idle_${dir}`;
+    const key = this.mover.moving ? `${this.k}_walk_${dir}` : `${this.k}_idle_${dir}`;
     if (this.sprite.anims.currentAnim?.key !== key) this.sprite.play(key, true);
   }
   playCast(kind, lock) {
     this.castLock = lock;
-    this.sprite.play('player_cast_' + kind, true);
+    this.sprite.play(this.k + '_cast_' + kind, true);
   }
   hurt() {
     this.invuln = this.scene.bal.player.invuln;
     this.hurtLock = 0.35;
-    this.sprite.play('player_hurt', true);
+    this.sprite.play(this.k + '_hurt', true);
     this.scene.time.delayedCall(350, () => { this.hurtLock = 0; });
   }
   die() {
     this.dead = true;
-    this.sprite.play('player_death', true);
+    this.sprite.play(this.k + '_death', true);
     this.sprite.setAlpha(1);
   }
-  victory() { this.sprite.play('player_victory', true); this.frozen = true; }
+  victory() { this.sprite.play(this.k + '_victory', true); this.frozen = true; }
   sync() {
     const x = Math.round(this.x), y = Math.round(this.y);
     this.sprite.setPosition(x, y);

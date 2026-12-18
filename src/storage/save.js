@@ -5,6 +5,7 @@ import { UPGRADES } from '../config/balance.js';
 const DEFAULTS = () => ({
   version: 1,
   coins: 0,
+  character: 'sorcerer',
   unlocked: 1,
   bestLevelScore: {},
   upgrades: { speed: 0, red: 0, blue: 0, purple: 0, lives: 0 },

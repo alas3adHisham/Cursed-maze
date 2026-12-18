@@ -6,6 +6,7 @@ import { text, button, backdrop, coinBadge, menuNav, fadeTo } from '../ui/widget
 import { Save } from '../storage/save.js';
 import { Audio } from '../audio/audio.js';
 import { LEVEL_COUNT } from '../levels/levels.js';
+import { currentCharacter, characterDef } from '../config/characters.js';
 
 export class MenuScene extends Phaser.Scene {
   constructor() { super('Menu'); }
@@ -30,26 +31,29 @@ export class MenuScene extends Phaser.Scene {
       // occasional glitch flicker
       this.tweens.add({ targets: [t1, t2], alpha: 0.3, x: '+=2', duration: 40, yoyo: true, repeat: 2 });
     } });
-    text(this, W / 2, ty + 76, 'A SORCERER AGAINST THE CURSES', { color: 0x8a84b0 });
+    const ch = currentCharacter();
+    text(this, W / 2, ty + 76, ch.id === 'king' ? 'THE KING OF CURSES ENTERS THE MAZE' : 'A SORCERER AGAINST THE CURSES', { color: 0x8a84b0 });
 
     // animated sorcerer
     const sy = ty + 132;
-    const aura = this.add.image(W / 2, sy - 6, 'fx_glow').setTint(COLORS.turquoise).setBlendMode('ADD').setScale(3).setAlpha(0.3);
+    const aura = this.add.image(W / 2, sy - 6, 'fx_glow').setTint(ch.glow).setBlendMode('ADD').setScale(3).setAlpha(0.3);
     this.tweens.add({ targets: aura, scale: 3.6, alpha: 0.15, duration: 1400, yoyo: true, repeat: -1 });
     const orbit = this.add.particles(W / 2, sy - 10, 'fx_dot', {
       emitZone: { type: 'edge', source: new Phaser.Geom.Circle(0, 0, 40), quantity: 60 },
       lifespan: 1400, speed: { min: 4, max: 16 }, scale: { start: 1.5, end: 0 }, frequency: 60,
-      tint: [COLORS.purple, COLORS.turquoise, COLORS.red, COLORS.blue], blendMode: 'ADD',
+      tint: ch.id === 'king' ? [0xff2a3d, 0xb3001b, 0xffffff] : [COLORS.purple, COLORS.turquoise, COLORS.red, COLORS.blue], blendMode: 'ADD',
     });
     void orbit;
-    const hero = this.add.sprite(W / 2, sy, 'player').setScale(3 * (this.cache.json.get('playerDef').scale || 1)).play('player_idle_down');
+    const hk = ch.key;
+    const hero = this.add.sprite(W / 2, sy, hk).setScale(3 * (characterDef(this, ch).scale || 1)).play(hk + '_idle_down');
+    hero.setInteractive({ useHandCursor: true }).on('pointerup', () => this.go('Character'));
     const casts = ['red', 'blue', 'purple'];
     let ci = 0;
     this.time.addEvent({ delay: 3200, loop: true, callback: () => {
       const k = casts[ci++ % 3];
-      hero.play('player_cast_' + k);
-      hero.once('animationcomplete', () => hero.play('player_idle_down'));
-      const col = k === 'red' ? COLORS.red : k === 'blue' ? COLORS.blue : COLORS.purple;
+      hero.play(hk + '_cast_' + k);
+      hero.once('animationcomplete', () => hero.play(hk + '_idle_down'));
+      const col = ch.slots[k].color;
       const burst = this.add.particles(W / 2, sy - 10, 'fx_spark', { speed: { min: 40, max: 140 }, lifespan: 600, scale: { start: 1.4, end: 0 }, tint: col, blendMode: 'ADD', emitting: false });
       this.time.delayedCall(k === 'purple' ? 450 : 120, () => burst.explode(24));
       this.time.delayedCall(1400, () => burst.destroy());
@@ -60,6 +64,7 @@ export class MenuScene extends Phaser.Scene {
     const items = [
       ['PLAY  LV ' + lvl, () => this.go('Game', { mode: 'campaign', level: lvl }), COLORS.purple],
       ['ENDLESS MODE', () => this.go('Game', { mode: 'endless', level: 1 }), COLORS.red],
+      ['CHARACTER', () => this.go('Character'), 0xff3b4e],
       ['LEVEL SELECT', () => this.go('LevelSelect'), COLORS.turquoise],
       ['UPGRADES', () => this.go('Shop', { back: 'Menu' }), COLORS.gold],
       ['HOW TO PLAY', () => this.go('HowTo'), COLORS.blue],

@@ -11,6 +11,7 @@ import { renderMaze, makeOverlayTextures } from '../render/mazeRenderer.js';
 import { Layout } from '../ui/layout.js';
 import { Save } from '../storage/save.js';
 import { Audio, vibrate } from '../audio/audio.js';
+import { currentCharacter, characterDef } from '../config/characters.js';
 
 const DEATH_COLORS = { lesser: 0xb48ce0, hunter: 0xff4060, ambush: 0x7ce07a, shadow: 0x9a6fff, armored: 0x9fb6d6, boss: 0xff2a6d };
 
@@ -28,6 +29,7 @@ export class GameScene extends Phaser.Scene {
   create() {
     const L = Layout;
     this.bal = BAL;
+    this.ch = currentCharacter();
     this.stats = calcStats(Save.data.upgrades);
     this.level = this.mode === 'campaign' ? getLevel(this.levelNum) : getEndlessWave(this.levelNum, this.run.seed);
     if (this.run.lives == null) this.run.lives = this.stats.maxLives;
@@ -73,7 +75,7 @@ export class GameScene extends Phaser.Scene {
       this.frags.set(f.y * this.grid.cols + f.x, s);
     }
 
-    this.player = new Player(this, this.grid, this.maze.spawn, this.cache.json.get('playerDef'));
+    this.player = new Player(this, this.grid, this.maze.spawn, characterDef(this, this.ch), this.ch);
     this.lastPT = -1;
     this.updatePlayerField();
     this.abilities = new Abilities(this);
@@ -190,7 +192,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.player.update(dt, this.stats.speed);
-    this.player.glow.setTint(this.player.speedBuff > 0 ? 0xfff36a : this.abilities.cdBoost > 0 ? COLORS.purple : COLORS.turquoise);
+    this.player.glow.setTint(this.player.speedBuff > 0 ? 0xfff36a : this.abilities.cdBoost > 0 ? COLORS.purple : this.ch.glow);
     this.updatePlayerField();
     this.collectAt(this.player.tileX, this.player.tileY);
 
@@ -464,14 +466,15 @@ export class GameScene extends Phaser.Scene {
     const g = this.aimGfx;
     g.clear();
     if (!dir) return;
-    const color = kind === 'red' ? COLORS.red : kind === 'blue' ? COLORS.blue : COLORS.purple;
+    const color = this.ch.slots[kind].color;
     const p = this.player;
-    const len = kind === 'blue' ? 4 * TILE : 70;
+    const king = this.ch.id === 'king';
+    const len = kind === 'blue' && !king ? 4 * TILE : kind === 'red' && king ? 36 : 70;
     for (let i = 1; i <= 8; i++) {
       const t = (i / 8) * len;
       g.fillStyle(color, 1 - i / 10).fillRect(p.x + dir.x * t - 1, p.y - 4 + dir.y * t - 1, 3, 3);
     }
-    if (kind === 'blue') g.lineStyle(1, color, 0.6).strokeCircle(p.x + dir.x * len, p.y + dir.y * len, this.stats.blueRadius);
+    if (kind === 'blue' && !king) g.lineStyle(1, color, 0.6).strokeCircle(p.x + dir.x * len, p.y + dir.y * len, this.stats.blueRadius);
   }
 
   // ---- pause / restart / quit -----------------------------------------------------

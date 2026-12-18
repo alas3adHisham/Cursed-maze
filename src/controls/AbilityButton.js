@@ -3,7 +3,7 @@
 import { FONT } from '../config/constants.js';
 
 export class AbilityButton {
-  constructor(scene, x, y, kind, color, big, keyHint) {
+  constructor(scene, x, y, kind, color, big, keyHint, icon = 'icon_' + kind) {
     this.scene = scene;
     this.kind = kind;
     this.x = x; this.y = y;
@@ -12,7 +12,7 @@ export class AbilityButton {
     this.pointerId = null;
     this.glow = scene.add.image(x, y, 'fx_glow').setTint(color).setBlendMode('ADD').setScale(big ? 3.4 : 2.4).setDepth(50);
     this.base = scene.add.image(x, y, big ? 'btn_base_big' : 'btn_base').setTint(color).setDepth(51);
-    this.icon = scene.add.image(x, y, 'icon_' + kind).setScale(big ? 2 : 1.4).setDepth(52);
+    this.icon = scene.add.image(x, y, icon).setScale(big ? 2 : 1.4).setDepth(52);
     this.cdGfx = scene.add.graphics().setDepth(53);
     this.cdText = scene.add.bitmapText(x, y + 1, FONT, '').setOrigin(0.5).setScale(big ? 2 : 1.5).setDepth(54);
     this.key = scene.add.bitmapText(x + this.r - 4, y + this.r - 4, FONT, keyHint).setOrigin(0.5).setTint(0x8a84b0).setDepth(54).setAlpha(0.8);
