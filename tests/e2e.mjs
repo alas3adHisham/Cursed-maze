@@ -249,6 +249,35 @@ try {
   await sleep(800);
   await shot('31-result-king');
 
+  // ---- backup / restore with a save code ----
+  await start('Settings');
+  await sleep(600);
+  const bk = await page.evaluate(() => { const sc = window.__game.scene.getScene('Settings'); const t = sc.children.list.find((o) => o.type === 'BitmapText' && o.text === 'BACKUP / RESTORE'); return { x: t.x, y: t.y }; });
+  const bkp = await toPage(bk.x, bk.y);
+  await page.touchscreen.tap(bkp.x, bkp.y);
+  await page.waitForFunction(() => document.querySelector('.cm-save textarea')?.value.startsWith('CM'), null, { timeout: 5000 });
+  await sleep(300);
+  await shot('32-backup');
+  const code = await page.$eval('.cm-save textarea', (t) => t.value);
+  const saveBefore = await page.evaluate(() => JSON.parse(localStorage.getItem('cursedmaze.save.v1')));
+  ok('backup shows a save code', /^CMZ?1\./.test(code), `${code.length} chars`);
+  // wipe progress, then restore it from the code
+  await page.evaluate(() => { localStorage.setItem('cursedmaze.save.v1', JSON.stringify({ unlocked: 1, coins: 0 })); });
+  await page.click('.cm-save [data-tab="restore"]');
+  await page.fill('.cm-save textarea', 'CMZ1.garbage.XXXXX');
+  await page.click('.cm-save .load');
+  await sleep(200);
+  ok('bad code is rejected', (await page.$eval('.cm-save .msg', (m) => m.className)).includes('err'));
+  await page.fill('.cm-save textarea', '  ' + code.slice(0, 40) + '\n' + code.slice(40) + '  ');
+  await page.click('.cm-save .load');
+  await sleep(200);
+  await shot('33-restore-confirm');
+  await page.click('.cm-save .load');
+  await page.waitForFunction(() => !document.querySelector('.cm-save'), null, { timeout: 5000 });
+  const saveAfter = await page.evaluate(() => JSON.parse(localStorage.getItem('cursedmaze.save.v1')));
+  ok('restore brings progress back', saveAfter.unlocked === saveBefore.unlocked && saveAfter.coins === saveBefore.coins && saveAfter.character === saveBefore.character, `unlocked ${saveAfter.unlocked}, coins ${saveAfter.coins}, ${saveAfter.character}`);
+  ok('game input works after closing panel', await page.evaluate(() => window.__game.scene.getScene('Settings').input.enabled));
+
   // offline: service worker caches everything
   await start('Menu');
   const swReady = await page.evaluate(async () => { const r = await navigator.serviceWorker.ready; return !!r.active; });

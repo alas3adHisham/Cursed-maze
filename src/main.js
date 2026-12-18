@@ -45,7 +45,7 @@ window.addEventListener('blur', autoPause);
 window.addEventListener('pagehide', autoPause);
 
 // ---- block browser gestures: scrolling, pinch zoom, double-tap zoom, selection ----
-const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+const stop = (e) => { if (e.target?.closest?.('.cm-save')) return; if (e.cancelable) e.preventDefault(); };
 document.addEventListener('touchmove', stop, { passive: false });
 document.addEventListener('gesturestart', stop);
 document.addEventListener('dblclick', stop);

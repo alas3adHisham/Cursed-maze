@@ -8,6 +8,7 @@ import { text, button, toggle, backdrop, header, coinBadge, menuNav, fadeTo } fr
 import { Save } from '../storage/save.js';
 import { Audio } from '../audio/audio.js';
 import { getLevel, LEVEL_COUNT } from '../levels/levels.js';
+import { openSavePanel } from '../ui/savePanel.js';
 
 function backButton(scene, target = 'Menu', data) {
   const { W, H, safeBottom } = Layout;
@@ -132,14 +133,18 @@ export class SettingsScene extends Phaser.Scene {
     const btns = rows.map(([label, k], i) => toggle(this, W / 2, top + 20 + i * 32, 200, label, () => s[k], set(k)));
     text(this, W / 2, top + 20 + rows.length * 32 - 6, 'AIM OFF: ABILITIES FIRE ON TOUCH', { color: 0x6a6490 });
     let confirm = false;
-    const reset = button(this, W / 2, top + 30 + rows.length * 32 + 16, 200, 26, 'RESET PROGRESS', () => {
+    const reset = button(this, W / 2, top + 30 + rows.length * 32 + 50, 200, 26, 'RESET PROGRESS', () => {
       if (!confirm) { confirm = true; reset.setLabel('TAP AGAIN TO CONFIRM'); this.time.delayedCall(2500, () => { confirm = false; reset.setLabel('RESET PROGRESS'); }); return; }
       Save.reset();
       reset.setLabel('PROGRESS RESET');
       confirm = false;
     }, { color: COLORS.danger });
-    btns.push(reset, backButton(this));
+    const backup = button(this, W / 2, top + 30 + rows.length * 32 + 16, 200, 26, 'BACKUP / RESTORE', () => {
+      openSavePanel(this, () => this.scene.restart());
+    }, { color: COLORS.turquoise });
+    btns.push(backup, reset, backButton(this));
     menuNav(this, btns, () => fadeTo(this, 'Menu'));
+    this.events.once('shutdown', () => document.querySelector('.cm-save')?.remove());
   }
 }
 

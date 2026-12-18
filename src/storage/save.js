@@ -16,6 +16,21 @@ const DEFAULTS = () => ({
 });
 
 let data = null;
+let persistAsked = false;
+
+// Ask the browser to keep this site's storage permanently, so the save is not deleted when the phone
+// runs low on space. Chrome decides silently (granted for installed apps); Firefox may ask the player,
+// so it is only requested after the player has done something worth keeping.
+export function requestPersistentStorage() {
+  if (persistAsked) return;
+  persistAsked = true;
+  try {
+    navigator.storage?.persisted?.().then((p) => { if (!p) return navigator.storage.persist(); return true; }).catch(() => {});
+  } catch { /* not supported */ }
+}
+export async function storageIsPersistent() {
+  try { return !!(await navigator.storage?.persisted?.()); } catch { return false; }
+}
 function merge(base, src) {
   for (const k of Object.keys(src || {})) {
     if (base[k] && typeof base[k] === 'object' && !Array.isArray(base[k])) merge(base[k], src[k]);
@@ -36,6 +51,12 @@ export const Save = {
   get data() { return data || this.load(); },
   persist() {
     try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); } catch (e) { console.warn('Save failed', e); }
+    requestPersistentStorage();
+  },
+  // Replace the whole save (used by RESTORE). Unknown/missing fields fall back to defaults.
+  replace(obj) {
+    data = merge(DEFAULTS(), obj);
+    this.persist();
   },
   reset() { data = DEFAULTS(); this.persist(); },
   get settings() { return this.data.settings; },
