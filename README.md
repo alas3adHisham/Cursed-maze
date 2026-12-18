@@ -1,5 +1,7 @@
 # CURSED MAZE
 
+**Play online:** https://alas3adhisham.github.io/Cursed-maze/ (on a phone, use "Add to Home Screen" to install it and play offline)
+
 A retro 16-bit supernatural maze-chase arcade game for Android phones (portrait), built as an
 installable, fully-offline **Progressive Web App** with Phaser 3 + Vite, plus a ready-to-build
 Capacitor Android project.
