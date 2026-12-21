@@ -186,6 +186,43 @@ try {
   await shot('21-endless');
   ok('endless mode runs', (await page.evaluate(() => window.__game.scene.getScene('Game').mode)) === 'endless');
 
+  // ---- movement responsiveness ----
+  await start('Game', { mode: 'campaign', level: 2 });
+  await page.waitForFunction(() => window.__game.scene.getScene('Game').state === 'play', null, { timeout: 8000 });
+  // cornering: just past a junction, a late "up" still takes the opening
+  const corner = await page.evaluate(() => {
+    const g = window.__game.scene.getScene('Game'), m = g.player.mover, gr = g.grid;
+    g.player.invuln = 99; g.enemies.forEach((e) => e.destroy?.()); g.enemies.length = 0;
+    let spot = null;
+    for (let y = 1; y < gr.rows - 1 && !spot; y++) for (let x = 1; x < gr.cols - 1; x++) {
+      if (gr.passable(x, y) && gr.passable(x + 1, y) && gr.passable(x - 1, y) && gr.passable(x, y - 1)) { spot = { x, y }; break; }
+    }
+    m.place(spot.x, spot.y); m.tx = spot.x + 1; m.dx = 1; m.dy = 0; m.t = 0.3; // 4.8 px past the centre
+    window.__game.scene.getScene('UI').joy.dir = { x: 0, y: -1 };
+    g.update(0, 16);
+    const r = { dx: m.dx, dy: m.dy, to: [m.tx, m.ty], spot };
+    window.__game.scene.getScene('UI').joy.dir = null;
+    return r;
+  });
+  ok('late turn at a corner is taken', corner.dy === -1 && corner.to[0] === corner.spot.x && corner.to[1] === corner.spot.y - 1, JSON.stringify(corner));
+  // joystick follows the thumb: after dragging right, a short flick back reverses
+  const jz = await page.evaluate(() => { const j = window.__game.scene.getScene('UI').joy; return { x: j.zone.x + j.zone.w / 2, y: j.zone.y + j.zone.h / 2 }; });
+  const cdp2 = await page.context().newCDPSession(page);
+  const tp = async (type, x, y) => { const q = await toPage(x, y); await cdp2.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: q.x, y: q.y, id: 7 }] }); };
+  await tp('touchStart', jz.x - 20, jz.y);
+  await tp('touchMove', jz.x + 20, jz.y);
+  const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
+  await frame();
+  const d1 = await page.evaluate(() => window.__game.scene.getScene('UI').joy.dir);
+  await tp('touchMove', jz.x - 8, jz.y);
+  await frame();
+  const d2 = await page.evaluate(() => window.__game.scene.getScene('UI').joy.dir);
+  // same-frame pickup: the game reads the joystick on its very next update
+  const same = await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => { const g = window.__game.scene.getScene('Game'); res(g.player.desired); }))));
+  await tp('touchEnd', 0, 0);
+  ok('short flick reverses joystick', d1?.x === 1 && d2?.x === -1, JSON.stringify([d1, d2]));
+  ok('joystick reaches the hero immediately', same?.x === -1, JSON.stringify(same));
+
   // ---- second character: the Cursed King ----
   await start('Character');
   await sleep(700);

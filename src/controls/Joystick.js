@@ -6,7 +6,9 @@ export class Joystick {
     this.scene = scene;
     this.rest = { x: restX, y: restY };
     this.zone = zone; // {x,y,w,h}
-    this.radius = 30;
+    this.radius = 30;   // how far the knob can travel (visual)
+    this.leash = 20;    // the base follows the thumb beyond this, so reversing needs only a short flick
+    this.dead = 5;      // dead zone in px
     this.pointerId = null;
     this.dir = null;
     this.base = scene.add.image(restX, restY, 'joy_base').setAlpha(0.35).setDepth(50);
@@ -33,12 +35,19 @@ export class Joystick {
   move(p) {
     if (p.id !== this.pointerId) return;
     let dx = p.x - this.center.x, dy = p.y - this.center.y;
-    const len = Math.hypot(dx, dy);
-    if (len > this.radius) { dx *= this.radius / len; dy *= this.radius / len; }
-    this.knob.setPosition(this.center.x + dx, this.center.y + dy);
-    if (len < 7) { this.setDir(null); return; }
-    // dominant axis with a little hysteresis toward the current axis
-    const horizBias = this.dir && this.dir.x !== 0 ? 1.25 : this.dir ? 0.8 : 1;
+    let len = Math.hypot(dx, dy);
+    if (len > this.leash) {
+      // drag the base along behind the thumb
+      const k = (len - this.leash) / len;
+      this.center.x += dx * k; this.center.y += dy * k;
+      dx = p.x - this.center.x; dy = p.y - this.center.y; len = this.leash;
+      this.base.setPosition(this.center.x, this.center.y);
+    }
+    const vis = this.radius / this.leash;
+    this.knob.setPosition(this.center.x + dx * vis, this.center.y + dy * vis);
+    if (len < this.dead) { this.setDir(null); return; }
+    // dominant axis with slight hysteresis toward the current axis (stops jitter on diagonals)
+    const horizBias = this.dir && this.dir.x !== 0 ? 1.1 : this.dir ? 0.9 : 1;
     const horiz = Math.abs(dx) * horizBias >= Math.abs(dy);
     this.setDir(horiz ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) });
   }

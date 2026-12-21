@@ -178,7 +178,8 @@ export class GameScene extends Phaser.Scene {
     const realDt = Math.min(delta, 50) / 1000;
     this.fx.update(time);
     const dt = realDt * this.fx.timeScale;
-    this.player.desired = this.keyboardDir() || this.touchDir;
+    // read the joystick directly: the UI scene updates after this one, so its copy is a frame old
+    this.player.desired = this.keyboardDir() || (this.ui?.joy ? this.ui.joy.dir : this.touchDir);
 
     if (this.state === 'intro') {
       for (const e of this.enemies) if (e.state === 'spawning') e.update(dt);
